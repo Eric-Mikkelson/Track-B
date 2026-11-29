@@ -1,0 +1,10 @@
+# Operating-system files
+.DS_Store
+Thumbs.db
+
+# Temporary Office files
+~$*
+
+# Local editor settings
+.vscode/
+.idea/
