@@ -1,0 +1,222 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>WOC Risk Map</title>
+<style>
+  :root {
+    --blue:#00338D; --cobalt:#1E49E2; --violet:#7213EA; --navy:#0C233C;
+    --red:#1E49E2; --amber:#8FA6F0; --green:#DCE4FB;
+    --bg:#F6F7FB; --card:#FFFFFF; --line:#E3E7F0; --text:#1B2333; --soft:#5B6475;
+  }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family: "Segoe UI", Arial, Helvetica, sans-serif; background:var(--bg); color:var(--text); }
+  .top { background:var(--blue); color:#fff; padding:36px 0 72px; }
+  .wrap { max-width:1120px; margin:0 auto; padding:0 28px; }
+  .eyebrow { font-size:13px; letter-spacing:.08em; text-transform:uppercase; opacity:.8; margin:0 0 8px; }
+  h1 { margin:0 0 10px; font-size:34px; line-height:1.15; }
+  .lead { margin:0; max-width:680px; font-size:17px; line-height:1.55; opacity:.92; }
+
+  .stats { display:grid; grid-template-columns:repeat(3,1fr); gap:16px; margin-top:-44px; }
+  .stat { background:var(--card); border-radius:14px; padding:18px 22px; box-shadow:0 6px 20px rgba(12,35,60,.08); }
+  .stat b { display:block; font-size:30px; color:var(--blue); }
+  .stat span { color:var(--soft); font-size:14px; }
+
+  .toolbar { display:flex; justify-content:space-between; align-items:center; gap:16px; flex-wrap:wrap; margin:32px 0 16px; }
+  .toolbar h2 { margin:0; font-size:22px; }
+  .switch { display:inline-flex; background:#E6EBF7; border-radius:999px; padding:4px; }
+  .switch button { border:0; background:transparent; padding:9px 18px; border-radius:999px; font-size:14px; font-weight:600; color:var(--soft); cursor:pointer; }
+  .switch button.on { background:var(--blue); color:#fff; }
+
+  .main { display:grid; grid-template-columns: 500px 1fr; gap:28px; align-items:start; }
+  .card { background:var(--card); border-radius:16px; padding:24px; box-shadow:0 6px 20px rgba(12,35,60,.06); }
+
+  .map { display:grid; grid-template-columns:auto 1fr; grid-template-rows:1fr auto; gap:10px; }
+  .yaxis { writing-mode:vertical-rl; transform:rotate(180deg); text-align:center; font-size:13px; font-weight:600; color:var(--soft); }
+  .xaxis { grid-column:2; display:flex; justify-content:space-between; font-size:13px; font-weight:600; color:var(--soft); }
+  .grid { display:grid; grid-template-columns:repeat(3,1fr); grid-template-rows:repeat(3,1fr); gap:8px; aspect-ratio:1; }
+  .cell { border-radius:12px; display:flex; flex-wrap:wrap; align-content:center; justify-content:center; gap:8px; padding:10px; transition:background .3s; }
+  .dot { width:44px; height:44px; border-radius:50%; background:#fff; color:var(--navy); border:3px solid var(--violet);
+         font-weight:700; font-size:15px; display:flex; align-items:center; justify-content:center; cursor:pointer;
+         transition:transform .15s; }
+  .dot:hover, .dot:focus { transform:scale(1.12); outline:none; }
+  .dot.sel { background:var(--violet); color:#fff; }
+  .legend { display:flex; gap:18px; margin-top:16px; font-size:13px; color:var(--soft); flex-wrap:wrap; }
+  .legend i { display:inline-block; width:14px; height:14px; border-radius:4px; vertical-align:-2px; margin-right:6px; }
+
+  .detail h3 { margin:0 0 4px; font-size:22px; color:var(--blue); }
+  .tag { display:inline-block; font-size:12px; font-weight:700; padding:4px 10px; border-radius:999px; margin:6px 6px 14px 0; }
+  .t-act { background:var(--red); color:#fff; } .t-watch { background:var(--amber); color:var(--navy); } .t-ok { background:var(--green); color:var(--navy); }
+  .t-owner { background:#EEE7FD; color:var(--violet); }
+  .detail h4 { margin:16px 0 6px; font-size:13px; text-transform:uppercase; letter-spacing:.06em; color:var(--soft); }
+  .detail p { margin:0; line-height:1.6; font-size:15px; }
+  .detail ul { margin:0; padding-left:20px; line-height:1.6; font-size:15px; }
+  .empty { color:var(--soft); line-height:1.6; }
+
+  .list { margin-top:28px; display:grid; gap:10px; }
+  .row { display:grid; grid-template-columns:48px 1fr 150px 200px; gap:14px; align-items:center; background:var(--card);
+         border-radius:12px; padding:14px 18px; cursor:pointer; border:2px solid transparent; }
+  .row:hover { border-color:#C9D3EE; } .row.sel { border-color:var(--violet); }
+  .num { width:36px; height:36px; border-radius:50%; background:#EEE7FD; color:var(--violet); font-weight:700; display:flex; align-items:center; justify-content:center; }
+  .row .owner { color:var(--soft); font-size:14px; }
+  footer { margin:28px 0 48px; color:var(--soft); font-size:13px; line-height:1.6; }
+  @media (max-width:960px) { .main { grid-template-columns:1fr; } .row { grid-template-columns:44px 1fr; } .row .owner, .row .pill { grid-column:2; } .stats { grid-template-columns:1fr; } }
+</style>
+</head>
+<body>
+<div class="top">
+  <div class="wrap">
+    <p class="eyebrow">Wasatch Outfitters Collective · Customer support upgrade</p>
+    <h1>What could go wrong, and how we'll prevent it</h1>
+    <p class="lead">WOC plans to bring every customer message into one system and add an AI assistant for simple questions. This map shows the ten biggest risks of that plan, how serious each one is, and what we'll do about it.</p>
+  </div>
+</div>
+
+<div class="wrap">
+  <div class="stats" id="stats"></div>
+
+  <div class="toolbar">
+    <h2>Risk map</h2>
+    <div class="switch" role="group" aria-label="View">
+      <button id="vBefore" class="on" type="button">Today</button>
+      <button id="vAfter" type="button">After our fixes</button>
+    </div>
+  </div>
+
+  <div class="main">
+    <div class="card">
+      <div class="map">
+        <div class="yaxis">Less harm &nbsp;→&nbsp; More harm</div>
+        <div class="grid" id="grid"></div>
+        <div class="xaxis"><span>Unlikely</span><span>Possible</span><span>Likely</span></div>
+      </div>
+      <div class="legend">
+        <span><i style="background:var(--red)"></i>Fix before launch</span>
+        <span><i style="background:var(--amber)"></i>Keep an eye on</span>
+        <span><i style="background:var(--green)"></i>Low concern</span>
+      </div>
+    </div>
+    <div class="card detail" id="detail">
+      <p class="empty"><b>Click a numbered circle</b> on the map, or any risk in the list below, to see what it means and how we'll handle it.<br><br>Use <b>After our fixes</b> to see how each risk shrinks once our plan is in place.</p>
+    </div>
+  </div>
+
+  <div class="list" id="list"></div>
+
+  <footer>Based on the team's risk register (Milestone 9) and WOC's support data: 800 customer messages from January to June 2026. "After our fixes" shows where we expect each risk to land once the fixes are in place.</footer>
+</div>
+
+<script>
+// now = rating today, after = expected rating once fixes are in place (1 = low, 2 = medium, 3 = high)
+const RISKS = [
+  { id:1, title:"The AI gives a wrong or unsafe answer", owner:"Customer Support Manager",
+    now:{like:2, harm:3}, after:{like:1, harm:3},
+    why:"A customer could get the wrong rental rule, or worse, bad advice about gear or mountain conditions.",
+    fix:["The AI only answers from WOC's own approved information","Anything about safety, injuries or conditions goes straight to a person","The AI always says it's an AI","A manager reviews 25 AI chats every week"] },
+  { id:2, title:"Customer information gets leaked", owner:"Operations / IT Lead",
+    now:{like:2, harm:3}, after:{like:1, harm:3},
+    why:"Putting every customer's details in one place makes that place a bigger target.",
+    fix:["Every employee signs in with a password plus a phone code","Staff only see the records they need for their job","We pick a vendor that passes an independent security check","Former employees lose access the same day"] },
+  { id:3, title:"An upset customer gets stuck with the bot", owner:"Customer Support Manager",
+    now:{like:2, harm:3}, after:{like:1, harm:3},
+    why:"Someone with a complaint or a tricky problem can't reach a real person and gives up.",
+    fix:["Every AI reply has a \"Talk to a person\" button","Words like refund, damaged or injured send the chat to staff automatically","Staff see a short summary so the customer doesn't repeat themselves","A person replies within 4 business hours"] },
+  { id:4, title:"Someone pretends to be a customer", owner:"Operations / IT Lead",
+    now:{like:1, harm:3}, after:{like:1, harm:2},
+    why:"A stranger could try to get someone's order details or change their address through the chat.",
+    fix:["The AI never shares order details until the customer proves who they are","The AI never asks for passwords or card numbers"] },
+  { id:5, title:"The AI company misuses our customer data", owner:"Executive Sponsor",
+    now:{like:2, harm:2}, after:{like:1, harm:2},
+    why:"The vendor could use WOC's conversations to train its own products, or keep them too long.",
+    fix:["The contract forbids using our data for training","Data is deleted after 2 years","Our privacy notice tells customers we use AI"] },
+  { id:6, title:"Staff don't use the new system", owner:"Executive Sponsor",
+    now:{like:3, harm:2}, after:{like:2, harm:2},
+    why:"If people keep using personal inboxes and sticky notes, customer info stays scattered and the reports are wrong.",
+    fix:["Support staff help write the AI's answers","Leaders make clear the AI handles repeat questions, not people's jobs","After 60 days, the new system is the only place to log customer contact"] },
+  { id:7, title:"The AI's information goes out of date", owner:"Marketing Director",
+    now:{like:3, harm:2}, after:{like:1, harm:2},
+    why:"Prices, rental stock and policies change each season, and the AI could keep giving old answers.",
+    fix:["One person owns the AI's information","It's reviewed before every ski and summer season","Any policy change is updated the same week"] },
+  { id:8, title:"Messy data when we move to the new system", owner:"Operations / IT Lead",
+    now:{like:2, harm:2}, after:{like:1, harm:2},
+    why:"Duplicate customers and missing details make reports unreliable. Today, 30% of support tickets have no satisfaction rating.",
+    fix:["Duplicates are merged during the move","Key details are required on every ticket","A short satisfaction survey is sent automatically after each ticket"] },
+  { id:9, title:"The system goes down in a busy week", owner:"Operations / IT Lead",
+    now:{like:1, harm:2}, after:{like:1, harm:1},
+    why:"Customers can't get help during peak ski or summer weeks.",
+    fix:["The vendor guarantees the system stays up","Staff fall back to phone and a shared email inbox","The website shows a notice if chat is down"] },
+  { id:10, title:"Late fees are handled unfairly", owner:"Customer Support Manager",
+    now:{like:3, harm:2}, after:{like:1, harm:2},
+    why:"Today, a late fee is forgiven 76% of the time when the customer calls, but only 46% of the time through the website form. An AI that learns from past tickets could copy that.",
+    fix:["One written late-fee policy for every channel","The AI never decides whether to forgive a fee; a person does","A manager checks forgiveness rates by channel each month"] }
+];
+
+let view = "now", selected = null;
+const grid = document.getElementById("grid"), list = document.getElementById("list"),
+      detail = document.getElementById("detail"), stats = document.getElementById("stats");
+const LEVEL = ["", "Low", "Medium", "High"];
+
+function level(r) { const s = r[view].like * r[view].harm; return s >= 6 ? "act" : s >= 3 ? "watch" : "ok"; }
+const LABEL = { act:"Fix before launch", watch:"Keep an eye on", ok:"Low concern" };
+const COLOR = { act:"var(--red)", watch:"var(--amber)", ok:"var(--green)" };
+
+function draw() {
+  const counts = { act:0, watch:0, ok:0 };
+  RISKS.forEach(r => counts[level(r)]++);
+  stats.innerHTML = `
+    <div class="stat"><b>${counts.act}</b><span>risks to fix before launch</span></div>
+    <div class="stat"><b>${counts.watch}</b><span>risks to keep an eye on</span></div>
+    <div class="stat"><b>${counts.ok}</b><span>low-concern risks</span></div>`;
+
+  grid.innerHTML = "";
+  for (let harm = 3; harm >= 1; harm--) for (let like = 1; like <= 3; like++) {
+    const s = like * harm, lv = s >= 6 ? "act" : s >= 3 ? "watch" : "ok";
+    const cell = document.createElement("div");
+    cell.className = "cell"; cell.style.background = COLOR[lv];
+    RISKS.filter(r => r[view].like === like && r[view].harm === harm).forEach(r => {
+      const d = document.createElement("div");
+      d.className = "dot" + (selected === r.id ? " sel" : "");
+      d.textContent = r.id; d.title = r.title; d.tabIndex = 0;
+      d.onclick = () => pick(r.id); d.onkeydown = e => { if (e.key === "Enter") pick(r.id); };
+      cell.appendChild(d);
+    });
+    grid.appendChild(cell);
+  }
+
+  list.innerHTML = "";
+  [...RISKS].sort((a, b) => (b[view].like * b[view].harm) - (a[view].like * a[view].harm) || a.id - b.id).forEach(r => {
+    const lv = level(r), row = document.createElement("div");
+    row.className = "row" + (selected === r.id ? " sel" : "");
+    row.innerHTML = `<div class="num">${r.id}</div><div><b>${r.title}</b></div>
+      <div class="pill"><span class="tag t-${lv}" style="margin:0">${LABEL[lv]}</span></div>
+      <div class="owner">${r.owner}</div>`;
+    row.onclick = () => pick(r.id);
+    list.appendChild(row);
+  });
+
+  if (selected !== null) {
+    const r = RISKS.find(x => x.id === selected), lv = level(r);
+    detail.innerHTML = `
+      <h3>${r.id}. ${r.title}</h3>
+      <span class="tag t-${lv}">${LABEL[lv]}</span><span class="tag t-owner">Owner: ${r.owner}</span>
+      <h4>Why it matters</h4><p>${r.why}</p>
+      <h4>How we'll prevent it</h4><ul>${r.fix.map(f => `<li>${f}</li>`).join("")}</ul>
+      <h4>${view === "now" ? "Today" : "After our fixes"}</h4>
+      <p>Chance it happens: <b>${LEVEL[r[view].like]}</b> · Harm if it does: <b>${LEVEL[r[view].harm]}</b></p>`;
+  }
+}
+
+function pick(id) { selected = id; draw(); detail.scrollIntoView({ behavior:"smooth", block:"nearest" }); }
+function setView(v) {
+  view = v;
+  document.getElementById("vBefore").classList.toggle("on", v === "now");
+  document.getElementById("vAfter").classList.toggle("on", v === "after");
+  draw();
+}
+document.getElementById("vBefore").onclick = () => setView("now");
+document.getElementById("vAfter").onclick = () => setView("after");
+draw();
+</script>
+</body>
+</html>
